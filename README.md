@@ -4,6 +4,8 @@ Official repository for the project page and future code release of:
 
 > **WiT: Waypoint Diffusion Transformers via Trajectory Conflict Navigation**
 
+ a Pixel space diffusion model.
+
 ## Project page
 
 GitHub Pages:

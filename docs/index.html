@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>WiT: Waypoint Diffusion Transformers via Trajectory Conflict Navigation</title>
+    <title>WiT: Waypoint Diffusion Transformers for Alleviating Trajectory Conflict in Pixel-Space Image Generation</title>
     <meta
       name="description"
-      content="Official project page for WiT, a pixel-space diffusion transformer that mitigates trajectory conflict with semantic waypoints and Just-Pixel AdaLN."
+      content="WiT introduces dynamic semantic routing for pixel-space image generation. FID 1.79 on ImageNet 256x256, with gains across model scales and at 512x512."
     >
     <meta name="theme-color" content="#0d5b55">
-    <meta property="og:title" content="WiT: Waypoint Diffusion Transformers via Trajectory Conflict Navigation">
+    <meta property="og:title" content="WiT: Waypoint Diffusion Transformers for Alleviating Trajectory Conflict in Pixel-Space Image Generation">
     <meta
       property="og:description"
-      content="WiT routes pixel-space flow matching through semantic waypoints, improving stability, convergence, and sample quality on ImageNet 256x256."
+      content="Compact semantic waypoints organize pixel-space prediction and alleviate gradient interference. Explore the method, ImageNet results, and mechanism analyses."
     >
     <meta property="og:url" content="https://hainuo-wang.github.io/WiT/">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,16 +24,17 @@
     <link rel="stylesheet" href="assets/css/site.css">
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
       <div class="shell">
         <div class="topbar">
           <a class="brand" href="#top">WiT</a>
           <nav class="section-nav" aria-label="Primary">
-            <a href="#abstract">Abstract</a>
+            <a href="#overview">Overview</a>
             <a href="#method">Method</a>
             <a href="#results">Results</a>
+            <a href="#analysis">Analysis</a>
             <a href="#gallery">Gallery</a>
-            <a href="#acknowledgments">Acknowledgments</a>
             <a href="#citation">Citation</a>
           </nav>
         </div>
@@ -41,20 +42,21 @@
         <div class="hero" id="top">
           <div class="hero-copy">
             <p class="eyebrow">Official Project Page</p>
-            <h1>WiT: Waypoint Diffusion Transformers via Trajectory Conflict Navigation</h1>
+            <h1>WiT: Waypoint Diffusion Transformers for Alleviating Trajectory Conflict in Pixel-Space Image Generation</h1>
             <p class="hero-summary">
-              WiT mitigates trajectory conflict in pixel-space flow matching by routing the
-              generative path through low-dimensional semantic waypoints and injecting them with
-              Just-Pixel AdaLN.
+              Give pixel-space generation an explicit sense of structure. WiT dynamically predicts
+              compact semantic waypoints from noisy pixels and uses them to guide image prediction,
+              keeping the evolving generative state entirely in pixel space.
             </p>
 
             <div class="authors">
-              <span>Hainuo Wang*</span>
-              <span>Mingjia Li*</span>
-              <span>Xiaojie Guo&#8224;</span>
+              <span>Hainuo Wang<sup>1,*</sup></span>
+              <span>Mingjia Li<sup>2,*</sup></span>
+              <span>Xiaojie Guo<sup>2,&#8224;</sup></span>
             </div>
             <p class="affiliation">
-              College of Intelligence and Computing, Tianjin University, Tianjin 300350, China
+              <sup>1</sup> School of Computer Science and Technology &nbsp; <sup>2</sup> School of Software<br>
+              Tianjin University, Tianjin, China
             </p>
             <p class="meta-note">
               * Equal contribution. &#8224; Corresponding author:
@@ -79,22 +81,26 @@
               <p class="eyebrow">Abstract</p>
               <div class="hero-abstract-body">
                 <p>
-                  Recent flow matching models avoid VAE reconstruction bottlenecks by operating
-                  directly in pixel space, but the pixel manifold lacks semantic continuity. Optimal
-                  transport paths for different semantic endpoints overlap and intersect, causing severe
-                  trajectory conflict and slow convergence.
+                  Direct pixel-space Flow Matching avoids the reconstruction bottleneck of latent
+                  autoencoders, but noisy RGB observations provide little explicit semantic
+                  organization. Nearby states can correspond to different target structures, even
+                  under the same class condition. A shared, finite-capacity vector field must resolve
+                  these locally mixed transport requirements, whose learning signals can interfere.
+                  We call this optimization difficulty <em>trajectory conflict</em>.
                 </p>
                 <p>
-                  WiT introduces discriminative semantic waypoints projected from pretrained vision
-                  models, then factors the transport into two easier mappings: prior-to-waypoint and
-                  waypoint-to-pixel. A lightweight waypoint generator predicts these semantic anchors
-                  from the current noisy state, and the primary diffusion transformer consumes them via
-                  Just-Pixel AdaLN for dense spatial modulation.
+                  WiT introduces explicit semantic routing through compact waypoints projected from
+                  pretrained vision representations. At each integration timestep, a lightweight
+                  Waypoints Predictor infers the waypoint from the current noisy pixel state.
+                  Just-Pixel AdaLN exposes this structure to the Pixel Space Generator through
+                  spatially varying modulation, while the generator directly predicts clean RGB pixels.
                 </p>
                 <p>
-                  On ImageNet 256x256, WiT outperforms strong pixel-space baselines, matches JiT-L/16
-                  at 600 epochs after only 265 epochs, and pushes pure pixel-space generation closer to
-                  or beyond heavyweight latent-space diffusion models.
+                  Experiments show consistent FID improvements over corresponding JiT baselines
+                  across model scales, generator training durations, and ImageNet resolutions of
+                  256&times;256 and 512&times;512. WiT-H/16 reaches <strong>FID 1.79</strong>.
+                  Toy experiments, local semantic-neighborhood measurements, and state-matched
+                  gradient analysis provide complementary evidence for the proposed mechanism.
                 </p>
               </div>
             </div>
@@ -103,25 +109,31 @@
       </div>
     </header>
 
-    <main>
-      <section class="section section-visual">
+    <main id="main">
+      <section class="section section-visual" id="overview">
         <div class="shell">
+          <div class="section-head">
+            <p class="eyebrow">The problem</p>
+            <h2>Similar noisy pixels. Different target structures.</h2>
+            <p class="section-intro">
+              Noise hides pose, layout, scale, and spatial arrangement. Even within one class,
+              nearby noisy observations can require different transport directions. Semantic
+              waypoints make target-relevant structure explicit for the pixel generator.
+            </p>
+          </div>
           <figure class="pdf-figure pdf-figure-hero">
             <div class="pdf-frame">
-              <img class="figure-image" src="assets/images/motivation.png" alt="WiT motivation figure">
+              <a class="figure-link" href="assets/images/motivation.png" target="_blank" rel="noreferrer" aria-label="Open full-size figure: WiT overview with semantic routing, representation visualizations, training loss, and two-spiral conflict analysis">
+                <img class="figure-image" src="assets/images/motivation.png" alt="WiT overview with semantic routing, representation visualizations, training loss, and two-spiral conflict analysis" loading="lazy" decoding="async" width="2400" height="1336">
+              </a>
             </div>
-            <figcaption>
-              An overview of our Waypoint Diffusion Transformers. (a) and (b) demonstrate the
-              difference in trajectories before and after the waypoint is introduced. In standard
-              pixel-space FM (a), mapping directly to an entangled, non-discriminative pixel
-              manifold (d) induces severe trajectory conflict. With the integration of
-              discriminative semantic waypoints (c), our WiT converts the noise-to-pixel task into
-              two stable, decoupled mappings. By routing the transport path, the generative flow is
-              disentangled, thus mitigating path overlap. Consequently, WiT significantly
-              accelerates convergence compared to baseline (e) while yielding highly realistic
-              generated samples (f).
-            </figcaption>
+            <figcaption><strong>Paper, Fig. 1.</strong> Standard pixel prediction and semantic routing (a&ndash;d), training loss and samples (e&ndash;f), and an analytic two-spiral illustration (g&ndash;j). The toy distribution shows its strongest intrinsic semantic conflict at intermediate timesteps. WiT improves recovery of the target manifold.</figcaption>
           </figure>
+          <div class="callout">
+            <strong>The role of a waypoint.</strong> It is a spatial routing condition recomputed
+            from the evolving noisy state. Semantic prediction and pixel prediction have distinct
+            roles within the architecture; the actual generative trajectory stays in pixel space.
+          </div>
         </div>
       </section>
 
@@ -129,77 +141,95 @@
         <div class="shell">
           <div class="section-head">
             <p class="eyebrow">Method</p>
-            <h2>A decoupled semantic-to-pixel generation pipeline</h2>
+            <h2>Predict structure. Modulate pixels. Repeat.</h2>
+            <p class="section-intro">
+              WiT separates semantic representation prediction from high-dimensional image
+              prediction, with a dynamically updated connection between them.
+            </p>
           </div>
-
           <div class="step-grid">
             <article class="step-card">
               <span class="step-index">01</span>
-              <h3>Construct semantic waypoints</h3>
+              <h3>Build compact semantic targets</h3>
               <p>
-                Dense DINOv3 features are projected with PCA to a compact 64D semantic manifold.
-                These waypoints preserve discriminative structure without inheriting the full
-                regression burden of high-dimensional foundation-model features.
+                Frozen DINOv3-S/16 features supply dense spatial structure. PCA, fitted on 50,000
+                ImageNet training images, projects each patch feature to 64 dimensions. Semantic
+                organization comes from the pretrained encoder; PCA keeps the prediction target compact.
               </p>
             </article>
             <article class="step-card">
               <span class="step-index">02</span>
-              <h3>Predict waypoints from noisy pixels</h3>
+              <h3>Infer the current waypoint</h3>
               <p>
-                A 21M-parameter waypoint generator infers clean semantic anchors directly from the
-                current pixel-space noisy state, making semantic navigation dynamic throughout ODE
-                integration rather than a one-shot side condition.
+                A 21M-parameter ViT-S/16 Waypoints Predictor takes the current noisy pixels,
+                timestep, and class condition and predicts a clean semantic waypoint. Its weights
+                are frozen for image generation, but its prediction changes as the pixel state evolves.
               </p>
             </article>
             <article class="step-card">
               <span class="step-index">03</span>
-              <h3>Inject semantics with Just-Pixel AdaLN</h3>
+              <h3>Guide clean-pixel prediction</h3>
               <p>
-                Instead of concatenating extra tokens or channels, WiT injects semantic guidance as
-                spatially varying affine modulation inside the diffusion transformer, preserving the
-                native pixel attention manifold while enforcing local structure.
+                Just-Pixel AdaLN converts each semantic token into spatially varying affine
+                modulation of the generator's attention and MLP branches. The native pixel-token
+                sequence is preserved, and the generator directly predicts the clean RGB image.
               </p>
             </article>
           </div>
-
           <div class="visual-grid">
-            <figure class="pdf-figure">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/arch.png" alt="WiT architecture overview">
-              </div>
-              <figcaption>
-                Overview of the WiT architecture. Left: A lightweight Waypoints Generator (21M
-                params) predicts Semantic Waypoints from the noisy state z_t. Right: The Pixel
-                Space Generator synthesizes the image, utilizing these predicted waypoints as
-                spatial conditions via the Just-Pixel AdaLN mechanism.
-              </figcaption>
-            </figure>
-
-            <figure class="pdf-figure">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/adaln.png" alt="Just-Pixel AdaLN figure">
-              </div>
-              <figcaption>
-                (a) Just-Pixel AdaLN: The predicted semantic waypoints provide spatially varying
-                modulation. (b) Visualization of the predicted semantic waypoints and intermediate
-                pixel states during inference. Left: The evolving noisy pixel states z_t at
-                different integration timesteps. Right: The corresponding spatial semantic
-                waypoints s_hat_0 dynamically inferred by our lightweight Waypoints Generator.
-              </figcaption>
-            </figure>
+            <figure class="pdf-figure ">
+            <div class="pdf-frame">
+              <a class="figure-link" href="assets/images/arch.png" target="_blank" rel="noreferrer" aria-label="Open full-size figure: A 21M Waypoints Predictor conditions the Pixel Space Generator through Just-Pixel AdaLN">
+                <img class="figure-image" src="assets/images/arch.png" alt="A 21M Waypoints Predictor conditions the Pixel Space Generator through Just-Pixel AdaLN" loading="lazy" decoding="async" width="2200" height="864">
+              </a>
+            </div>
+            <figcaption><strong>Paper, Fig. 2.</strong> The Waypoints Predictor infers a compact semantic representation from the current noisy pixel state. The Pixel Space Generator uses it as a spatial condition and directly predicts the clean image.</figcaption>
+          </figure>
+            <figure class="pdf-figure ">
+            <div class="pdf-frame">
+              <a class="figure-link" href="assets/images/adaln.png" target="_blank" rel="noreferrer" aria-label="Open full-size figure: Spatially varying Just-Pixel AdaLN and semantic waypoints updated during inference">
+                <img class="figure-image" src="assets/images/adaln.png" alt="Spatially varying Just-Pixel AdaLN and semantic waypoints updated during inference" loading="lazy" decoding="async" width="1800" height="1087">
+              </a>
+            </div>
+            <figcaption><strong>Paper, Fig. 3.</strong> Just-Pixel AdaLN supplies spatially varying modulation (a). As noisy pixel states evolve, the predicted semantic waypoints are recomputed throughout inference (b).</figcaption>
+          </figure>
           </div>
-
-          <div class="algorithm-grid">
-            <figure class="algorithm-figure">
+          <div class="analysis-grid">
+            <article class="analysis-card">
+              <h3>Training: learn semantics, then pixels</h3>
+              <p>
+                Train the Waypoints Predictor for 600 epochs, freeze its EMA weights, then train
+                the Pixel Space Generator with predicted waypoints as conditions. The generator
+                follows JiT's clean-image prediction with a velocity-space loss. The same frozen
+                predictor is reused across the reported experiments.
+              </p>
+            </article>
+            <article class="analysis-card">
+              <h3>Inference: one evolving pixel state</h3>
+              <p>
+                At each vector-field evaluation, predict the waypoint from the current noisy state,
+                condition the pixel generator, and obtain a velocity update from its clean-image
+                prediction. Sampling uses a 50-step Heun solver. No separate semantic flow or
+                latent image decoder is sampled.
+              </p>
+            </article>
+          </div>
+          <div class="algorithm-grid" id="algorithms" aria-label="Training and inference algorithms">
+            <figure class="pdf-figure algorithm-figure">
               <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/algorithm_training.png" alt="Algorithm 1 training procedure of WiT">
+                <a class="figure-link" href="assets/images/algorithm_training.png" target="_blank" rel="noreferrer" aria-label="Open full-size Algorithm 1: Training Procedure of WiT">
+                  <img class="figure-image" src="assets/images/algorithm_training.png" alt="Algorithm 1: Train the Waypoints Predictor with the semantic loss, freeze it, then train the Pixel Space Generator with the velocity-space image loss." loading="lazy" decoding="async" width="1230" height="1630">
+                </a>
               </div>
+              <figcaption><strong>Algorithm 1. Training Procedure of WiT.</strong> Two-stage training: learn the semantic predictor, then freeze it to condition pixel-space generation.</figcaption>
             </figure>
-
-            <figure class="algorithm-figure">
+            <figure class="pdf-figure algorithm-figure">
               <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/algorithm_inference.png" alt="Algorithm 2 inference procedure of WiT">
+                <a class="figure-link" href="assets/images/algorithm_inference.png" target="_blank" rel="noreferrer" aria-label="Open full-size Algorithm 2: Inference Procedure of WiT">
+                  <img class="figure-image" src="assets/images/algorithm_inference.png" alt="Algorithm 2: Recompute the semantic waypoint at each ODE evaluation, apply Just-Pixel AdaLN, predict clean RGB pixels, and update only the pixel state with the Heun solver." loading="lazy" decoding="async" width="1230" height="1630">
+                </a>
               </div>
+              <figcaption><strong>Algorithm 2. Inference Procedure of WiT.</strong> Dynamic waypoint prediction and Just-Pixel AdaLN guide each pixel-space ODE evaluation.</figcaption>
             </figure>
           </div>
         </div>
@@ -208,321 +238,296 @@
       <section class="section" id="results">
         <div class="shell">
           <div class="section-head">
-            <p class="eyebrow">Results</p>
-            <h2>Faster convergence, stronger realism, more stable trajectories</h2>
-          </div>
-
-          <div class="highlight-grid">
-            <article class="highlight-card">
-              <h3>Matched JiT-L/16 early</h3>
-              <p>
-                WiT-L/16 reaches <strong>FID 2.36</strong> after <strong>265 epochs</strong>, matching
-                JiT-L/16 at <strong>600 epochs</strong>.
-              </p>
-            </article>
-            <article class="highlight-card">
-              <h3>Stronger final scale-up</h3>
-              <p>
-                WiT-XL/16 reaches <strong>FID 1.89</strong> and <strong>IS 301.0</strong> after 600
-                epochs on ImageNet 256x256.
-              </p>
-            </article>
-            <article class="highlight-card">
-              <h3>Conflict actually drops</h3>
-              <p>
-                Peak pairwise trajectory conflict improves by <strong>1.62x</strong>, supporting the
-                claim that semantic waypoints reduce path overlap rather than only masking it.
-              </p>
-            </article>
-          </div>
-
-          <div class="table-card">
-            <h3>Comprehensive quantitative comparison</h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Method</th>
-                    <th>Params</th>
-                    <th>Epochs</th>
-                    <th>IS</th>
-                    <th>FID-50K</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr class="table-group">
-                    <td colspan="5">Latent-space Diffusion Models</td>
-                  </tr>
-                  <tr>
-                    <td>DiT-XL/2</td>
-                    <td>675M + 49M</td>
-                    <td>-</td>
-                    <td>278.2</td>
-                    <td>2.27</td>
-                  </tr>
-                  <tr>
-                    <td>SiT-XL/2</td>
-                    <td>675M + 49M</td>
-                    <td>-</td>
-                    <td>277.5</td>
-                    <td>2.06</td>
-                  </tr>
-                  <tr>
-                    <td>REPA (SiT-XL/2)</td>
-                    <td>675M + 49M</td>
-                    <td>-</td>
-                    <td>305.7</td>
-                    <td>1.42</td>
-                  </tr>
-                  <tr>
-                    <td>LightningDiT-XL/2</td>
-                    <td>675M + 49M</td>
-                    <td>-</td>
-                    <td>295.3</td>
-                    <td>1.35</td>
-                  </tr>
-                  <tr>
-                    <td>DDT-XL/2</td>
-                    <td>675M + 49M</td>
-                    <td>-</td>
-                    <td>310.6</td>
-                    <td>1.26</td>
-                  </tr>
-                  <tr>
-                    <td>RAE (DiT^DH-XL/2)</td>
-                    <td>839M + 415M</td>
-                    <td>-</td>
-                    <td>262.6</td>
-                    <td><strong>1.13</strong></td>
-                  </tr>
-
-                  <tr class="table-group">
-                    <td colspan="5">Pixel-space Models (Non-diffusion)</td>
-                  </tr>
-                  <tr>
-                    <td>JetFormer</td>
-                    <td>2.8B</td>
-                    <td>-</td>
-                    <td>-</td>
-                    <td>6.64</td>
-                  </tr>
-                  <tr>
-                    <td>FractalMAR-H</td>
-                    <td>848M</td>
-                    <td>-</td>
-                    <td>348.9</td>
-                    <td>6.15</td>
-                  </tr>
-
-                  <tr class="table-group">
-                    <td colspan="5">Pixel-space Diffusion Models</td>
-                  </tr>
-                  <tr>
-                    <td>ADM-G</td>
-                    <td>554M</td>
-                    <td>-</td>
-                    <td>186.7</td>
-                    <td>4.59</td>
-                  </tr>
-                  <tr>
-                    <td>RIN</td>
-                    <td>410M</td>
-                    <td>-</td>
-                    <td>182.0</td>
-                    <td>3.42</td>
-                  </tr>
-                  <tr>
-                    <td>SiD (UViT/2)</td>
-                    <td>2B</td>
-                    <td>-</td>
-                    <td>256.3</td>
-                    <td>2.44</td>
-                  </tr>
-                  <tr>
-                    <td>PixelFlow (XL/4)</td>
-                    <td>677M</td>
-                    <td>-</td>
-                    <td>282.1</td>
-                    <td>1.98</td>
-                  </tr>
-                  <tr>
-                    <td>PixNerd (XL/16)</td>
-                    <td>700M</td>
-                    <td>-</td>
-                    <td>297.0</td>
-                    <td>2.15</td>
-                  </tr>
-                  <tr>
-                    <td>JiT-H/16</td>
-                    <td>953M</td>
-                    <td>-</td>
-                    <td>303.4</td>
-                    <td>1.86</td>
-                  </tr>
-                  <tr>
-                    <td>JiT-G/16</td>
-                    <td>2B</td>
-                    <td>-</td>
-                    <td>292.6</td>
-                    <td><strong>1.82</strong></td>
-                  </tr>
-                  <tr>
-                    <td>LF-DIT-L/16</td>
-                    <td>465M</td>
-                    <td>200</td>
-                    <td>-</td>
-                    <td>2.48</td>
-                  </tr>
-
-                  <tr class="table-group">
-                    <td colspan="5">Direct Baselines &amp; Ours</td>
-                  </tr>
-                  <tr>
-                    <td>JiT-B/16</td>
-                    <td>131M</td>
-                    <td>200</td>
-                    <td>-</td>
-                    <td>4.37</td>
-                  </tr>
-                  <tr class="row-accent">
-                    <td><strong>WiT-B/16 (Ours)</strong></td>
-                    <td>131M + 21M</td>
-                    <td>200</td>
-                    <td><strong>270.7</strong></td>
-                    <td><strong>3.34</strong></td>
-                  </tr>
-                  <tr class="table-divider">
-                    <td>JiT-B/16</td>
-                    <td>131M</td>
-                    <td>600</td>
-                    <td>275.1</td>
-                    <td>3.66</td>
-                  </tr>
-                  <tr class="row-accent">
-                    <td><strong>WiT-B/16 (Ours)</strong></td>
-                    <td>131M + 21M</td>
-                    <td>600</td>
-                    <td><strong>280.2</strong></td>
-                    <td><strong>3.03</strong></td>
-                  </tr>
-                  <tr class="table-divider">
-                    <td>JiT-L/16</td>
-                    <td>459M</td>
-                    <td>200</td>
-                    <td>-</td>
-                    <td>2.79</td>
-                  </tr>
-                  <tr class="row-accent">
-                    <td><strong>WiT-L/16 (Ours)</strong></td>
-                    <td>459M + 21M</td>
-                    <td>200</td>
-                    <td><strong>289.1</strong></td>
-                    <td><strong>2.38</strong></td>
-                  </tr>
-                  <tr>
-                    <td>JiT-L/16</td>
-                    <td>459M</td>
-                    <td>600</td>
-                    <td>298.5</td>
-                    <td>2.36</td>
-                  </tr>
-                  <tr>
-                    <td><strong>WiT-L/16 (Ours)</strong></td>
-                    <td>459M + 21M</td>
-                    <td>265</td>
-                    <td>293.7</td>
-                    <td>2.36</td>
-                  </tr>
-                  <tr class="row-accent">
-                    <td><strong>WiT-L/16 (Ours)</strong></td>
-                    <td>459M + 21M</td>
-                    <td>600</td>
-                    <td><strong>303.3</strong></td>
-                    <td><strong>2.22</strong></td>
-                  </tr>
-                  <tr class="table-divider row-accent">
-                    <td><strong>WiT-XL/16 (Ours)</strong></td>
-                    <td>676M + 21M</td>
-                    <td>200</td>
-                    <td>288.9</td>
-                    <td>2.16</td>
-                  </tr>
-                  <tr class="row-accent">
-                    <td><strong>WiT-XL/16 (Ours)</strong></td>
-                    <td>676M + 21M</td>
-                    <td>600</td>
-                    <td><strong>301.0</strong></td>
-                    <td><strong>1.89</strong></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p class="table-note">
-              Full main-table results from the paper, covering latent-space diffusion, pixel-space
-              non-diffusion, pixel-space diffusion, and direct JiT/WiT comparisons on ImageNet
-              256x256.
+            <p class="eyebrow">ImageNet results</p>
+            <h2>Gains across scale, training duration, and resolution</h2>
+            <p class="section-intro">
+              Semantic routing consistently improves FID over the corresponding JiT baselines,
+              from Base to Huge generators and from 256&times;256 to 512&times;512 images.
             </p>
           </div>
-
-          <div class="analysis-grid">
-            <article class="analysis-card">
-              <h3>Trajectory conflict metrics</h3>
-              <ul class="stat-list">
-                <li><strong>1.55x</strong> more stable midpoint pairwise conflict</li>
-                <li><strong>1.62x</strong> more stable maximum peak conflict</li>
-                <li><strong>1.13x</strong> more stable midpoint CFG relative L2 distance</li>
-              </ul>
+          <div class="highlight-grid">
+            <article class="highlight-card">
+              <p class="metric-label">WiT-H/16 &middot; 256&times;256</p>
+              <p class="metric-value">1.79 <span>FID</span></p>
+              <h3>Scaling to Huge</h3>
+              <p>At 600 generator epochs, with IS 302.3. JiT-H/16 reaches 1.86 FID;
+                the larger, 2B-parameter JiT-G/16 reaches 1.82.</p>
             </article>
-            <article class="analysis-card">
-              <h3>Ablation summary</h3>
-              <ul class="stat-list">
-                <li><strong>PCA d=64</strong> is the best semantic bottleneck</li>
-                <li><strong>Just-Pixel AdaLN</strong> outperforms channel concat and in-context concat</li>
-                <li><strong>WiT-B/16</strong> reaches IS 270.73 and FID 3.34 at 200 epochs</li>
-              </ul>
+            <article class="highlight-card">
+              <p class="metric-label">WiT-L/16 &middot; 256&times;256</p>
+              <p class="metric-value">2.02 <span>FID</span></p>
+              <h3>Stronger Large-scale results</h3>
+              <p>At 600 generator epochs, versus JiT-L/16's 2.36.
+                At 200 epochs, WiT-L/16 reaches 2.28 versus JiT-L/16's 2.79.</p>
+            </article>
+            <article class="highlight-card">
+              <p class="metric-label">WiT-B/32 &middot; 512&times;512</p>
+              <p class="metric-value">3.38 <span>FID</span></p>
+              <h3>Extending to higher resolution</h3>
+              <p>At 600 generator epochs, versus JiT-B/32's 4.02.
+                The improvement also holds at 200 epochs: 3.89 versus 4.64.</p>
             </article>
           </div>
+          <div class="callout" id="evaluation-protocol">
+            <strong>Reading the comparisons.</strong> FID-50K is lower-is-better; IS is
+            higher-is-better. WiT and direct JiT baselines use the 50-step Heun solver.
+            <strong>Epochs count Pixel Space Generator training only:</strong> WiT additionally
+            uses a 21M predictor pretrained for 600 epochs, then frozen and reused. These are
+            comparisons at matched generator training durations, not matched total training cost.
+          </div>
+          <div class="table-card">
+            <h3>ImageNet 256&times;256: direct baselines and WiT</h3>
+            <div class="table-wrap" role="region" aria-label="ImageNet 256 by 256 direct comparisons, paper Table 2" tabindex="0">
+              <table><caption class="sr-only">ImageNet 256 by 256 direct comparisons, paper Table 2</caption>
+                <thead><tr><th scope="col">Method</th><th scope="col">Params</th><th scope="col">Epochs</th><th scope="col">IS &uarr;</th><th scope="col">FID-50K &darr;</th></tr></thead>
+                <tbody><tr><th scope="row">JiT-B/16</th><td>131M</td><td>200</td><td>-</td><td>4.37</td></tr>
+<tr class="row-accent"><th scope="row">WiT-B/16</th><td>131M + 21M</td><td>200</td><td>270.7</td><td>3.34</td></tr>
+<tr><th scope="row">JiT-B/16</th><td>131M</td><td>600</td><td>275.1</td><td>3.66</td></tr>
+<tr class="row-accent"><th scope="row">WiT-B/16</th><td>131M + 21M</td><td>600</td><td>280.2</td><td>3.03</td></tr>
+<tr><th scope="row">JiT-L/16</th><td>459M</td><td>200</td><td>-</td><td>2.79</td></tr>
+<tr><th scope="row">LF-DiT-L/16</th><td>465M</td><td>200</td><td>-</td><td>2.48</td></tr>
+<tr class="row-accent"><th scope="row">WiT-L/16</th><td>459M + 21M</td><td>200</td><td>276.6</td><td>2.28</td></tr>
+<tr><th scope="row">JiT-L/16</th><td>459M</td><td>600</td><td>298.5</td><td>2.36</td></tr>
+<tr class="row-accent"><th scope="row">WiT-L/16</th><td>459M + 21M</td><td>600</td><td>293.3</td><td>2.02</td></tr>
+<tr class="row-accent"><th scope="row">WiT-XL/16</th><td>676M + 21M</td><td>200</td><td>288.9</td><td>2.16</td></tr>
+<tr class="row-accent"><th scope="row">WiT-XL/16</th><td>676M + 21M</td><td>600</td><td>301.0</td><td>1.89</td></tr>
+<tr><th scope="row">JiT-H/16</th><td>953M</td><td>600</td><td>303.4</td><td>1.86</td></tr>
+<tr><th scope="row">JiT-G/16</th><td>2B</td><td>600</td><td>292.6</td><td>1.82</td></tr>
+<tr class="row-accent"><th scope="row">WiT-H/16</th><td>953M + 21M</td><td>600</td><td>302.3</td><td>1.79</td></tr></tbody>
+              </table>
+            </div>
+            <p class="table-note">Paper, Table 2. WiT parameter counts show the pixel generator
+              plus the 21M Waypoints Predictor. A dash denotes a value not reported in the table.</p>
+          </div>
+          <div class="table-card">
+            <h3>ImageNet 512&times;512: the gains carry over</h3>
+            <div class="table-wrap" role="region" aria-label="ImageNet 512 by 512 FID, paper Table 3" tabindex="0">
+              <table><caption class="sr-only">ImageNet 512 by 512 FID, paper Table 3</caption>
+                <thead><tr><th scope="col">Method</th><th scope="col">FID &darr; &middot; 200 epochs</th><th scope="col">FID &darr; &middot; 600 epochs</th></tr></thead>
+                <tbody><tr><th scope="row">JiT-B/32</th><td>4.64</td><td>4.02</td></tr>
+<tr class="row-accent"><th scope="row">WiT-B/32</th><td>3.89</td><td>3.38</td></tr></tbody>
+              </table>
+            </div>
+            <p class="table-note">Paper, Table 3. B/32 models generate 512&times;512 images
+              with 32&times;32 pixel patches.</p>
+          </div>
+          <details class="table-card comparison-details">
+            <summary>Broader comparisons from the paper</summary>
+            <p class="table-note">The remaining entries of Table 2, on ImageNet 256&times;256.
+              These results come from the respective publications and use different architectures
+              and training setups; they are not controlled compute-matched comparisons.</p>
+            <div class="table-wrap" role="region" aria-label="Broader ImageNet 256 by 256 comparisons, paper Table 2" tabindex="0">
+              <table><caption class="sr-only">Broader ImageNet 256 by 256 comparisons, paper Table 2</caption>
+                <thead><tr><th scope="col">Method</th><th scope="col">Params</th><th scope="col">Epochs</th><th scope="col">IS &uarr;</th><th scope="col">FID-50K &darr;</th></tr></thead>
+                <tbody><tr class="table-group"><th scope="rowgroup" colspan="5">Latent-space diffusion models</th></tr>
+<tr><th scope="row">DiT-XL/2</th><td>675M + 49M</td><td>-</td><td>278.2</td><td>2.27</td></tr>
+<tr><th scope="row">SiT-XL/2</th><td>675M + 49M</td><td>-</td><td>277.5</td><td>2.06</td></tr>
+<tr><th scope="row">REPA (SiT-XL/2)</th><td>675M + 49M</td><td>-</td><td>305.7</td><td>1.42</td></tr>
+<tr><th scope="row">LightningDiT-XL/2</th><td>675M + 49M</td><td>-</td><td>295.3</td><td>1.35</td></tr>
+<tr><th scope="row">DDT-XL/2</th><td>675M + 49M</td><td>-</td><td>310.6</td><td>1.26</td></tr>
+<tr><th scope="row">RAE (DiT<sup>DH</sup>-XL/2)</th><td>839M + 415M</td><td>-</td><td>262.6</td><td>1.13</td></tr>
+<tr class="table-group"><th scope="rowgroup" colspan="5">Pixel-space models (non-diffusion)</th></tr>
+<tr><th scope="row">JetFormer</th><td>2.8B</td><td>-</td><td>-</td><td>6.64</td></tr>
+<tr><th scope="row">FractalMAR-H</th><td>848M</td><td>-</td><td>348.9</td><td>6.15</td></tr>
+<tr class="table-group"><th scope="rowgroup" colspan="5">Pixel-space diffusion models</th></tr>
+<tr><th scope="row">ADM-G</th><td>554M</td><td>-</td><td>186.7</td><td>4.59</td></tr>
+<tr><th scope="row">RIN</th><td>410M</td><td>-</td><td>182.0</td><td>3.42</td></tr>
+<tr><th scope="row">SiD (UViT/2)</th><td>2B</td><td>-</td><td>256.3</td><td>2.44</td></tr>
+<tr><th scope="row">PixelFlow (XL/4)</th><td>677M</td><td>-</td><td>282.1</td><td>1.98</td></tr>
+<tr><th scope="row">PixNerd (XL/16)</th><td>700M</td><td>-</td><td>297.0</td><td>2.15</td></tr></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="analysis">
+        <div class="shell">
+          <div class="section-head">
+            <p class="eyebrow">Understanding trajectory conflict</p>
+            <h2>From local semantic mixing to gradient interference</h2>
+            <p class="section-intro">
+              Three complementary analyses examine whether target-relevant semantic routing
+              improves manifold recovery, organizes local neighborhoods, and reduces conflicting
+              learning signals in the shared generator.
+            </p>
+          </div>
+          <article class="evidence-block">
+            <p class="eyebrow">01 &middot; Controlled toy experiment</p>
+            <h3>Target-relevant routes improve manifold recovery</h3>
+            <p>
+              On two-spiral data embedded in 4, 8, 16, 32, 64, and 128 dimensions, WiT lowers
+              normalized nearest-manifold RMSE at every evaluated dimension. Relative reductions
+              versus the jointly optimized JiT baseline are <strong>7.0%, 11.5%, 9.3%, 21.7%,
+              15.9%, and 14.1%</strong>, respectively. A parameter-matched Random Route baseline
+              with irrelevant routing labels does not yield comparable, consistently positive gains.
+            </p>
+            <figure class="pdf-figure ">
+            <div class="pdf-frame">
+              <a class="figure-link" href="assets/images/toy.png" target="_blank" rel="noreferrer" aria-label="Open full-size figure: Two-spiral manifold recovery across six observation dimensions for JiT, Random Route, and WiT">
+                <img class="figure-image" src="assets/images/toy.png" alt="Two-spiral manifold recovery across six observation dimensions for JiT, Random Route, and WiT" loading="lazy" decoding="async" width="2400" height="1178">
+              </a>
+            </div>
+            <figcaption><strong>Paper, Fig. 6.</strong> Samples are shown in a 2D projection. Colors and nRMSE measure distances in the original observation space, normalized by dimension. Lower nRMSE means better manifold recovery; red percentages are WiT reductions relative to JiT.</figcaption>
+          </figure>
+          </article>
+          <article class="evidence-block">
+            <p class="eyebrow">02 &middot; Representation-level evidence</p>
+            <h3>More coherent semantic neighborhoods</h3>
+            <p>
+              Normalized Local Conditional Variance (NLCV) measures the dispersion of ground-truth
+              semantic endpoints within local neighborhoods. Holding the ImageNet class fixed,
+              neighborhoods formed from predicted waypoints have <strong>23.8% to 35.6% lower
+              semantic dispersion</strong> than those formed from noisy pixel observations.
+            </p>
+            <div class="table-card">
+              <div class="table-wrap" role="region" aria-label="Within-condition NLCV, lower is better, paper Table 7" tabindex="0">
+              <table><caption class="sr-only">Within-condition NLCV, lower is better, paper Table 7</caption>
+                <thead><tr><th scope="col">Timestep t</th><th scope="col">Raw state</th><th scope="col">Predicted semantic</th><th scope="col">Reduction</th></tr></thead>
+                <tbody><tr><th scope="row">0.16</th><td>0.9713</td><td>0.7401</td><td>23.8%</td></tr>
+<tr><th scope="row">0.31</th><td>0.9668</td><td>0.6578</td><td>32.0%</td></tr>
+<tr><th scope="row">0.51</th><td>0.9636</td><td>0.6208</td><td>35.6%</td></tr></tbody>
+              </table>
+            </div>
+              <p class="table-note">Paper, Table 7. Each group contains an anchor and four
+                same-class nearest neighbors in a 64D PCA-whitened query space. Raw queries use
+                patch-mean noisy pixels; semantic queries use mean-pooled predicted waypoint tokens.
+                NLCV is normalized by within-class semantic variance and macro-averaged across classes.</p>
+            </div>
+          </article>
+          <article class="evidence-block">
+            <p class="eyebrow">03 &middot; Optimization-level evidence</p>
+            <h3>Less disagreement-dependent gradient interference</h3>
+            <p>
+              Sample pairs are matched by class condition, timestep, and noisy-state distance,
+              then separated into high and low semantic-target disagreement groups. Greater
+              disagreement is associated with more output-layer gradient opposition in both
+              models, but the effect is weaker in WiT.
+            </p>
+            <div class="table-card">
+              <div class="table-wrap" role="region" aria-label="State-matched output-layer gradient interference, paper Table 8" tabindex="0">
+              <table><caption class="sr-only">State-matched output-layer gradient interference, paper Table 8</caption>
+                <thead><tr><th scope="col">High-minus-low effect</th><th scope="col">JiT</th><th scope="col">WiT</th><th scope="col">Relative mitigation</th></tr></thead>
+                <tbody><tr><th scope="row">Gradient cosine</th><td>&minus;0.15961</td><td>&minus;0.13677</td><td>14.3%</td></tr>
+<tr><th scope="row">Negative gradient mass</th><td>0.07434</td><td>0.05833</td><td>21.5%</td></tr></tbody>
+              </table>
+            </div>
+              <p class="table-note">Paper, Table 8. Less-negative cosine and a smaller increase
+                in negative mass indicate weaker disagreement-dependent interference. Absolute
+                mitigation: 0.02284 [0.00200, 0.04391] and 0.01601 [0.00451, 0.02730], respectively.
+                Brackets are the paper's confidence intervals, estimated with 10,000
+                ImageNet-class cluster bootstrap samples.</p>
+            </div>
+          </article>
+          <div class="callout">
+            <strong>What the evidence supports.</strong> Predicted waypoints reorganize the
+            representation presented to a finite-capacity pixel generator and reduce
+            disagreement-dependent learning interference. These measurements support semantic
+            routing as an aid to optimization; they do not establish that geometric path
+            intersections disappear or that a separate semantic trajectory is generated.
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="ablations">
+        <div class="shell">
+          <div class="section-head">
+            <p class="eyebrow">Design choices</p>
+            <h2>Why compact waypoints and spatial modulation?</h2>
+            <p class="section-intro">
+              Ablations compare representation guidance, source encoders, waypoint dimension,
+              and injection strategy within the evaluated ImageNet settings.
+            </p>
+          </div>
+          <div class="analysis-grid">
+            <div class="table-card">
+              <h3>Representation-guided alternatives</h3>
+              <div class="table-wrap" role="region" aria-label="Representation guidance at 200 generator epochs, paper Table 4" tabindex="0">
+              <table><caption class="sr-only">Representation guidance at 200 generator epochs, paper Table 4</caption>
+                <thead><tr><th scope="col">JiT-B/16 variant</th><th scope="col">FID &darr;</th></tr></thead>
+                <tbody><tr><th scope="row">JiT baseline</th><td>4.37</td></tr>
+<tr><th scope="row">+ REPA</th><td>5.14</td></tr>
+<tr><th scope="row">+ RCG</th><td>4.96</td></tr>
+<tr><th scope="row">+ PixelREPA</th><td>4.00</td></tr>
+<tr class="row-accent"><th scope="row">WiT-B/16</th><td>3.34</td></tr></tbody>
+              </table>
+            </div>
+              <p class="table-note">Paper, Table 4. Same JiT-B/16 backbone, 200 generator epochs.
+                Results describe these implementations under the evaluated setting.</p>
+            </div>
+            <div class="table-card">
+              <h3>Choice of pretrained representation</h3>
+              <div class="table-wrap" role="region" aria-label="Waypoint source with B/16 at 600 generator epochs, paper Table 5" tabindex="0">
+              <table><caption class="sr-only">Waypoint source with B/16 at 600 generator epochs, paper Table 5</caption>
+                <thead><tr><th scope="col">Waypoint source</th><th scope="col">FID &darr;</th></tr></thead>
+                <tbody><tr><th scope="row">JiT (no waypoint)</th><td>3.66</td></tr>
+<tr><th scope="row">MoCoV3-S/16</th><td>3.11</td></tr>
+<tr><th scope="row">MAE-B/16</th><td>3.32</td></tr>
+<tr><th scope="row">DINOv2-S/14</th><td>3.36</td></tr>
+<tr><th scope="row">DINOv3-S/16 (default)</th><td>3.03</td></tr></tbody>
+              </table>
+            </div>
+              <p class="table-note">Paper, Table 5. B/16 generator, 600 generator epochs.
+                Every evaluated encoder improves over JiT; DINOv3-S/16 gives the lowest FID.</p>
+            </div>
+          </div>
+          <div class="table-card">
+            <h3>Waypoint dimension and injection mechanism</h3>
+            <div class="table-wrap" role="region" aria-label="WiT-B/16 waypoint and injection ablation at 200 epochs, paper Table 6" tabindex="0">
+              <table><caption class="sr-only">WiT-B/16 waypoint and injection ablation at 200 epochs, paper Table 6</caption>
+                <thead><tr><th scope="col">PCA dimension</th><th scope="col">Injection</th><th scope="col">IS &uarr;</th><th scope="col">FID &darr;</th></tr></thead>
+                <tbody><tr><th scope="row">32</th><td>Just-Pixel AdaLN</td><td>210.40</td><td>5.11</td></tr>
+<tr><th scope="row">128</th><td>Just-Pixel AdaLN</td><td>211.33</td><td>4.12</td></tr>
+<tr><th scope="row">64</th><td>Channel Concat</td><td>221.19</td><td>3.93</td></tr>
+<tr><th scope="row">64</th><td>In-context Concat</td><td>238.92</td><td>3.63</td></tr>
+<tr class="row-accent"><th scope="row">64 (WiT default)</th><td>Just-Pixel AdaLN</td><td>270.73</td><td>3.34</td></tr></tbody>
+              </table>
+            </div>
+            <p class="table-note">Paper, Table 6. WiT-B/16, 200 generator epochs. Among tested
+              configurations, 64D waypoints balance compactness and retained structure, while
+              Just-Pixel AdaLN outperforms channel and token concatenation.</p>
+          </div>
+          <p class="section-intro">
+            <strong>Guidance behavior (paper, Fig. 5).</strong> The minimum-FID CFG scale shifts
+            from 3.8 for WiT-B/16 at 200 epochs to 3.1 at 600 epochs and 2.9 for WiT-L/16 at
+            600 epochs. Excessively strong guidance degrades FID in these sweeps.
+          </p>
         </div>
       </section>
 
       <section class="section section-alt" id="gallery">
         <div class="shell">
           <div class="section-head">
-            <p class="eyebrow">Qualitative Samples</p>
-            <h2>Pixel-space detail with semantic structure preserved</h2>
+            <p class="eyebrow">Qualitative samples</p>
+            <h2>Global structure and fine pixel detail</h2>
+            <p class="section-intro">ImageNet 256&times;256 samples from Large, Extra-Large,
+              and Huge models. Select any figure to inspect it at full size.</p>
           </div>
-
-          <figure class="pdf-figure">
+          <figure class="pdf-figure ">
             <div class="pdf-frame">
-              <img class="figure-image" src="assets/images/main_visual.jpg" alt="Main qualitative results">
+              <a class="figure-link" href="assets/images/main_visual.jpg" target="_blank" rel="noreferrer" aria-label="Open full-size figure: WiT-L/16 ImageNet samples showing animals, objects, and detailed scenes">
+                <img class="figure-image" src="assets/images/main_visual.jpg" alt="WiT-L/16 ImageNet samples showing animals, objects, and detailed scenes" loading="lazy" decoding="async" width="2000" height="1333">
+              </a>
             </div>
-            <figcaption>
-              WiT-L/16 samples show strong structure, clean boundaries, and high-frequency detail
-              without relying on latent autoencoders.
-            </figcaption>
+            <figcaption><strong>WiT-L/16 &middot; Paper, Fig. 4.</strong> Representative samples illustrate coherent object layouts alongside fine local textures, with generation performed directly in pixel space.</figcaption>
           </figure>
-
           <div class="gallery-grid">
             <figure class="pdf-figure gallery-item">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/more_visual1.jpg" alt="Additional WiT samples 1">
-              </div>
-            </figure>
+            <div class="pdf-frame">
+              <a class="figure-link" href="assets/images/more_visual7.jpg" target="_blank" rel="noreferrer" aria-label="Open full-size figure: WiT-XL/16 generated airplanes, ambulances, backpacks, balloons, and barns">
+                <img class="figure-image" src="assets/images/more_visual7.jpg" alt="WiT-XL/16 generated airplanes, ambulances, backpacks, balloons, and barns" loading="lazy" decoding="async" width="1410" height="1800">
+              </a>
+            </div>
+            <figcaption><strong>WiT-XL/16 &middot; Paper, Fig. 7.</strong> ImageNet 256&times;256.</figcaption>
+          </figure>
             <figure class="pdf-figure gallery-item">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/more_visual2.jpg" alt="Additional WiT samples 2">
-              </div>
-            </figure>
-            <figure class="pdf-figure gallery-item">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/more_visual3.jpg" alt="Additional WiT samples 3">
-              </div>
-            </figure>
-            <figure class="pdf-figure gallery-item">
-              <div class="pdf-frame">
-                <img class="figure-image" src="assets/images/more_visual4.jpg" alt="Additional WiT samples 4">
-              </div>
-            </figure>
+            <div class="pdf-frame">
+              <a class="figure-link" href="assets/images/huge_visual.jpg" target="_blank" rel="noreferrer" aria-label="Open full-size figure: WiT-H/16 generated flowers, landscapes, drinks, fruit, and bread">
+                <img class="figure-image" src="assets/images/huge_visual.jpg" alt="WiT-H/16 generated flowers, landscapes, drinks, fruit, and bread" loading="lazy" decoding="async" width="1410" height="1800">
+              </a>
+            </div>
+            <figcaption><strong>WiT-H/16 &middot; Paper, Fig. 8.</strong> ImageNet 256&times;256.</figcaption>
+          </figure>
           </div>
         </div>
       </section>
@@ -531,7 +536,7 @@
         <div class="shell">
           <div class="section-head">
             <p class="eyebrow">Repository Status</p>
-            <h2>The code repository is live and will be populated here</h2>
+            <h2>Training and inference code will be released here</h2>
           </div>
           <div class="content-card content-card-split">
             <div>
@@ -575,8 +580,13 @@
           </div>
 
           <div class="citation-card">
-            <button class="copy-button" id="copy-bibtex" type="button">Copy BibTeX</button>
-            <pre><code id="bibtex-block"></code></pre>
+            <button class="copy-button" id="copy-bibtex" type="button" aria-live="polite">Copy BibTeX</button>
+            <pre><code id="bibtex-block">@article{wang2026wit,
+  title={WiT: Waypoint Diffusion Transformers for Alleviating Trajectory Conflict in Pixel-Space Image Generation},
+  author={Wang, Hainuo and Li, Mingjia and Guo, Xiaojie},
+  journal={arXiv preprint arXiv:2603.15132},
+  year={2026}
+}</code></pre>
           </div>
         </div>
       </section>

@@ -6,7 +6,7 @@ const SITE_CONFIG = {
 };
 
 const BIBTEX = `@article{wang2026wit,
-  title={WiT: Waypoint Diffusion Transformers via Trajectory Conflict Navigation},
+  title={WiT: Waypoint Diffusion Transformers for Alleviating Trajectory Conflict in Pixel-Space Image Generation},
   author={Wang, Hainuo and Li, Mingjia and Guo, Xiaojie},
   journal={arXiv preprint arXiv:${SITE_CONFIG.arxivId || "XXXX.XXXXX"}},
   year={2026}
